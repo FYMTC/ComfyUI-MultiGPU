@@ -241,6 +241,9 @@ def register_patched_safetensor_modelpatcher():
             model_original_dtype = comfy.utils.weight_dtype(self.model.state_dict())
             high_precision_loras = getattr(self.model, "_distorch_high_precision_loras", True)
             loading = self._load_list()
+            # Fix for ComfyUI 0.4.0+ returning 5 elements
+            if loading and len(loading[0]) == 5:
+                loading = [(item[0], item[2], item[3], item[4]) for item in loading]
             loading.sort(reverse=True)
             for module_size, module_name, module_object, params in loading:
                 if not unpatch_weights and hasattr(module_object, "comfy_patched_weights") and module_object.comfy_patched_weights == True:
@@ -423,6 +426,10 @@ def analyze_safetensor_loading(model_patcher, allocations_string, is_clip=False)
     total_memory = 0
 
     raw_block_list = model_patcher._load_list()
+    # Fix for ComfyUI 0.4.0+ returning 5 elements (module_offload_mem, module_mem, n, m, params)
+    if raw_block_list and len(raw_block_list[0]) == 5:
+        raw_block_list = [(item[0], item[2], item[3], item[4]) for item in raw_block_list]
+
     total_memory = sum(module_size for module_size, _, _, _ in raw_block_list)
 
     MIN_BLOCK_THRESHOLD = total_memory * 0.0001
